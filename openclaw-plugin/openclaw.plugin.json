@@ -1,0 +1,141 @@
+{
+  "id": "mail-approval",
+  "name": "Mail approval",
+  "description": "Asks the owner before an agent's mail call mails someone: a send, reply or forward, a meeting invitation or response, on the mail MCP servers the owner maps to a profile, and optionally gog gmail commands run through exec. A send whose every recipient is on the owner's trusted-recipient list passes.",
+  "categories": [
+    "security"
+  ],
+  "activation": {
+    "onStartup": true
+  },
+  "configContracts": {
+    "secretInputs": {
+      "paths": [
+        {
+          "path": "trustedRecipients",
+          "expected": "string",
+          "ownerKind": "capability"
+        }
+      ]
+    }
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "trustedRecipients": {
+        "$ref": "#/$defs/secretInput",
+        "description": "Domains and addresses separated by commas, semicolons or whitespace, given as the list itself or as a SecretRef. A send or forward whose every recipient is on it passes without a card."
+      },
+      "servers": {
+        "type": "object",
+        "description": "Each mail MCP server, by its name in mcp.servers, mapped to a profile: a built-in profile (ms365-softeria) or custom:<name> for a profile under profiles. A server not listed here is not gated.",
+        "additionalProperties": {
+          "type": "string",
+          "pattern": "^(ms365-softeria|custom:[A-Za-z0-9._-]+)$"
+        },
+        "default": {}
+      },
+      "profiles": {
+        "type": "object",
+        "description": "Custom profiles, by name, for a mail MCP server no built-in profile covers.",
+        "additionalProperties": {
+          "$ref": "#/$defs/customProfile"
+        },
+        "default": {}
+      },
+      "exec": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "gogGmail": {
+            "type": "boolean",
+            "default": false,
+            "description": "Read gog gmail commands run through the exec or bash tool."
+          }
+        },
+        "default": {}
+      },
+      "removal": {
+        "type": "boolean",
+        "default": true,
+        "description": "In built-in profiles, also ask before a call deletes mail, moves it to Deleted Items, or sets a rule that forwards or deletes."
+      }
+    },
+    "$defs": {
+      "secretRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "env",
+              "file",
+              "exec",
+              "store"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "provider",
+          "id"
+        ]
+      },
+      "secretInput": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "$ref": "#/$defs/secretRef"
+          }
+        ]
+      },
+      "customProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sendTools": {
+            "type": "object",
+            "description": "Tool name to the parameter paths that hold its recipients, such as [\"to\", \"cc\", \"bcc\"]. A dotted path reads a nested field.",
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "askTools": {
+            "type": "array",
+            "description": "Tools that always ask.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "subjectField": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Parameter path of the subject, shown on the card."
+          },
+          "bodyField": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Parameter path of the body, whose opening the card shows."
+          }
+        }
+      }
+    }
+  }
+}

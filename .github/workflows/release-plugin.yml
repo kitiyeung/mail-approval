@@ -1,0 +1,37 @@
+name: Release the plugin
+
+# Push a tag like plugin-v0.1.0 (matching openclaw-plugin/package.json) to publish a GitHub release with the packed
+# plugin attached. The maintainer then publishes the same package to ClawHub (CONTRIBUTING.md, Releases).
+on:
+  push:
+    tags: ["plugin-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: openclaw-plugin
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: openclaw-plugin/package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: The tag must match the package version
+        run: test "plugin-v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm run test:coverage
+      - run: npm run build
+      - run: npm pack
+      - name: Publish the release with the packed plugin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" kitiyeung-openclaw-mail-approval-*.tgz \
+            --title "mail-approval plugin ${GITHUB_REF_NAME#plugin-v}" \
+            --notes "OpenClaw plugin: the owner approves an agent's mail before it reaches anyone off the trusted list. Install from ClawHub: openclaw plugins install @kitiyeung/openclaw-mail-approval@${GITHUB_REF_NAME#plugin-v}. Setup: README.md."
