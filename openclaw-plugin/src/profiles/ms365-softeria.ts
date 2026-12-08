@@ -1,7 +1,7 @@
 // Built-in profile for @softeria/ms-365-mcp-server (Microsoft 365 through Microsoft Graph). A call that has Graph
-// mail someone (a send, reply or forward, a meeting invitation, update, cancellation or response) asks. A send or
-// forward whose every recipient is on the trusted-recipient list passes. With removal on, a call that deletes mail,
-// moves it to Deleted Items, sets a rule that forwards or deletes, or runs a graph-batch that writes asks too.
+// mail someone (a send, reply or forward, a meeting invitation, update, cancellation or response), and a graph-batch
+// that writes, asks. A send or forward whose every recipient is on the trusted-recipient list passes. With removal on,
+// a call that deletes mail, moves it to Deleted Items, or sets a rule that forwards or deletes asks too.
 
 import {
   ADDRESS_MAX,
@@ -325,7 +325,7 @@ export function buildScope(server: string, tool: string, params: unknown): Messa
   return recipients === null ? undefined : messageSendScope(`email (${server})`, recipients);
 }
 
-// Removal: deleting mail, moving it to Deleted Items, rules that forward or delete, and writing graph-batch calls.
+// Removal: deleting mail, moving it to Deleted Items, and rules that forward or delete.
 // Moving mail to any other folder, a rule that only files, marks or categorises, and a Focused Inbox override pass,
 // because each is visible afterwards and undone in one step.
 
@@ -384,6 +384,26 @@ function method(request: unknown): string {
   return String(field(asObject(request), "method") ?? "GET").toUpperCase();
 }
 
+/**
+ * A graph-batch call that does more than read: the approval, else undefined. A batch can carry any Graph request,
+ * a sendMail among them, so it asks whatever the removal setting says.
+ */
+export function batchApproval(server: string, tool: string, params: unknown): Approval | undefined {
+  if (tool !== "graph-batch") return undefined;
+  const body = asObject(field(asObject(params) ?? {}, "body")) ?? {};
+  const list = field(body, "requests");
+  const requests = Array.isArray(list) ? list : null;
+  if (requests !== null && requests.every((request) => method(request) === "GET")) return undefined;
+  const methods = requests === null ? [] : [...new Set(requests.map(method))];
+  return approval(
+    buildTitle(server, tool),
+    [
+      `Mailbox: ${server}`,
+      `Requests: ${requests === null ? "not read from the call" : `${requests.length} (${methods.join(", ")})`}`,
+    ].join("\n"),
+  );
+}
+
 /** A call that removes mail or sets a forwarding or deleting rule: the approval, else undefined. */
 export function removalApproval(server: string, tool: string, params: unknown): Approval | undefined {
   const call = asObject(params) ?? {};
@@ -404,21 +424,13 @@ export function removalApproval(server: string, tool: string, params: unknown): 
     if (risky.length === 0) return undefined;
     return card(buildTitle(server, tool), [...ruleConditions(params), `Actions: ${risky.join("; ")}`]);
   }
-  if (tool === "graph-batch") {
-    const body = asObject(field(call, "body")) ?? {};
-    const list = field(body, "requests");
-    const requests = Array.isArray(list) ? list : null;
-    if (requests !== null && requests.every((request) => method(request) === "GET")) return undefined;
-    const methods = requests === null ? [] : [...new Set(requests.map(method))];
-    return card(buildTitle(server, tool), [
-      `Requests: ${requests === null ? "not read from the call" : `${requests.length} (${methods.join(", ")})`}`,
-    ]);
-  }
   return undefined;
 }
 
 export const ms365Softeria: McpProfile = {
   decide(server: string, tool: string, params: unknown, context: DecisionContext): Approval | undefined {
+    const batch = batchApproval(server, tool, params);
+    if (batch !== undefined) return batch;
     if (context.removal) {
       const removal = removalApproval(server, tool, params);
       if (removal !== undefined) return removal;
