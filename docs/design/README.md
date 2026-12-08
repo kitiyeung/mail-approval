@@ -41,7 +41,8 @@ gateway would escape them and lengthen the text.
 
 - A send whose recipients are hidden or garbled (a MIME string body, a recipient with no address, a list that is not
   a list) asks, and shows no scope.
-- A `gog` command with shell syntax the parser does not read (pipes, substitutions, redirects) asks, with nothing
-  read from it.
+- A command that runs `gog` with shell syntax the parser does not read (pipes, substitutions, variables, redirects)
+  asks, with nothing read from it, whether or not the word `gmail` appears, because the subcommand can be built at
+  run time. A plain `gog` call with no `gmail` word passes.
 - A server mapped to a missing custom profile asks on every call.
 - A trusted-recipient list that does not resolve to a string, such as a SecretRef that failed, trusts nothing.

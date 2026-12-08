@@ -922,3 +922,20 @@ test("git outside the checkout, a cwd spawn and an off-main workboard card pass"
     assert.equal(beforeToolCall(call, undefined, ctx), undefined, JSON.stringify(call.params));
   }
 });
+
+test("a gog command that builds its subcommand at run time asks", () => {
+  for (const command of [
+    "G=gmail; gog $G send --to x@example.com --body y",
+    "gog $(printf 'gm%sil' a) send --to x@example.com --body y",
+    "printf 'gm\\x61il send --to x@example.com' | xargs gog",
+    "gog `echo gmail` send --to x@example.com --body y",
+    "sh -c 'gog \"$0\" send --to x@example.com' gmail",
+    "env gog calendar list",
+    "gog calendar list | jq .",
+  ]) {
+    assertApproval(beforeToolCall(execCall(command), GMAIL_TRUSTED), "gmail command");
+  }
+  for (const command of ["gog calendar list --json", "GOG_ACCOUNT=a@example.com gog drive ls", "echo gog $G send"]) {
+    assert.equal(beforeToolCall(execCall(command), GMAIL_TRUSTED), undefined, command);
+  }
+});
