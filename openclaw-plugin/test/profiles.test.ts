@@ -689,7 +689,7 @@ test("gog gmail commands that may mail someone, or that cannot be read, ask", ()
   }
 });
 
-test("text about gog gmail that never invokes gog passes", () => {
+test("text that only mentions gog asks too, because a text check cannot tell it from a run", () => {
   for (const command of [
     'gh issue create --title "send fix" --body "The agent ran gog gmail send --to x@example.com"',
     "gh issue create --body 'gog gmail send --to x@example.com'",
@@ -697,12 +697,11 @@ test("text about gog gmail that never invokes gog passes", () => {
     'echo "gog gmail send --to x@example.com"',
     "cat > note.md <<'EOF'\ngog gmail send --to x@example.com\nEOF",
     "cat <<EOF | tee note.md\nrun gog gmail send --to x@example.com\nEOF",
-    "grep -rn 'gog gmail' docs",
     "cat <<-EOF\n\tgog gmail send --to x@example.com\n\tEOF",
     'echo "$(date) gog gmail send --to x@example.com"',
     "gh issue create --title x --body \"$(cat <<'EOF'\nThe `gog gmail watch serve` hook\nEOF\n)\"",
   ]) {
-    assert.equal(beforeToolCall(execCall(command), GMAIL_TRUSTED), undefined, command);
+    assertApproval(beforeToolCall(execCall(command), GMAIL_TRUSTED), "gmail command");
   }
 });
 
@@ -935,7 +934,15 @@ test("a gog command that builds its subcommand at run time asks", () => {
   ]) {
     assertApproval(beforeToolCall(execCall(command), GMAIL_TRUSTED), "gmail command");
   }
-  for (const command of ["gog calendar list --json", "GOG_ACCOUNT=a@example.com gog drive ls", "echo gog $G send"]) {
+  for (const command of [
+    "if true; then gog gmail send --to x@example.com --body y; fi",
+    "while true; do gog gmail send --to x@example.com --body y; done",
+    "f() { gog gmail send --to x@example.com --body y; }; f",
+    "echo gog $G send",
+  ]) {
+    assertApproval(beforeToolCall(execCall(command), GMAIL_TRUSTED), "gmail command");
+  }
+  for (const command of ["gog calendar list --json", "GOG_ACCOUNT=a@example.com gog drive ls", "ls -la", "echo goggles"]) {
     assert.equal(beforeToolCall(execCall(command), GMAIL_TRUSTED), undefined, command);
   }
 });
