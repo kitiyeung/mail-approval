@@ -29,7 +29,7 @@ npm run test:coverage    # fails under 90% lines, 85% branches, 90% functions
 - `gog gmail`: sends to strangers ask, trusted sends pass, reads, labels and drafts pass, commands that cannot be
   read ask, text that only mentions gog passes, gog anywhere the shell runs it asks.
 - Removal: deletes and moves to Deleted Items ask; other moves pass; rules that forward, redirect or delete ask;
-  `graph-batch` asks unless every request is a GET.
+  `graph-batch` asks unless every request is a GET, with removal on or off.
 
 **Config** (`test/config.test.ts`)
 - A server not in `servers` passes; names compare without case; no config gates nothing.

@@ -40,7 +40,7 @@ stays with OpenClaw's own approval flow. The plugin only decides which calls ask
 ## Install
 
 ```sh
-openclaw plugins install @kitiyeung/openclaw-mail-approval@0.1.0
+openclaw plugins install @kitiyeung/openclaw-mail-approval@0.1.1
 ```
 
 OpenClaw installs package names from ClawHub by default. Pin the version.
@@ -96,7 +96,7 @@ not sent.
 
 | Profile | For | Asks before |
 |---|---|---|
-| `ms365-softeria` | [`@softeria/ms-365-mcp-server`](https://github.com/Softeria/ms-365-mcp-server) (Microsoft 365 through Microsoft Graph) | send, reply, reply-all, forward and draft-send, in the mailbox and shared mailboxes; calendar create with attendees, update, delete, cancel, forward; meeting responses that notify the organizer. With `removal` on: delete, move to Deleted Items, mail rules that forward, redirect or delete, and `graph-batch` calls that write |
+| `ms365-softeria` | [`@softeria/ms-365-mcp-server`](https://github.com/Softeria/ms-365-mcp-server) (Microsoft 365 through Microsoft Graph) | send, reply, reply-all, forward and draft-send, in the mailbox and shared mailboxes; calendar create with attendees, update, delete, cancel, forward; meeting responses that notify the organizer; `graph-batch` calls that write. With `removal` on: delete, move to Deleted Items, mail rules that forward, redirect or delete |
 | `gog-gmail` (exec) | the `gog` CLI's Gmail commands, run through `exec` or `bash`, when `exec.gogGmail` is true | `gog gmail send`, draft send, reply-all, trash, forwarding settings, filters that forward or trash, and any gog gmail command the parser cannot read in full |
 | `custom:<name>` | any other mail MCP server | the tools in `sendTools` (unless every recipient is trusted) and the tools in `askTools` |
 

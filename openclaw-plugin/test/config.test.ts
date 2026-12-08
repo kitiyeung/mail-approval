@@ -63,6 +63,10 @@ test("removal off lets deletes pass while sends still ask", () => {
   const off = resolveConfig({ servers, removal: false });
   assert.equal(beforeToolCall(del, off), undefined);
   assert.ok(beforeToolCall({ toolName: "home-mail__send-mail", params: SEND }, off)?.requireApproval);
+  const batch = { body: { requests: [{ id: "1", method: "POST", url: "/me/sendMail", body: {} }] } };
+  assert.ok(beforeToolCall({ toolName: "home-mail__graph-batch", params: batch }, off)?.requireApproval, "a writing batch asks with removal off");
+  const read = { body: { requests: [{ id: "1", method: "GET", url: "/me/messages" }] } };
+  assert.equal(beforeToolCall({ toolName: "home-mail__graph-batch", params: read }, off), undefined);
 });
 
 test("the reader follows the runtime config and trusts nothing it cannot read", () => {
