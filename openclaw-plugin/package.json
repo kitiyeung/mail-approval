@@ -1,0 +1,65 @@
+{
+  "name": "@kitiyeung/openclaw-mail-approval",
+  "version": "0.1.0",
+  "description": "OpenClaw plugin: the owner approves an agent's mail before it reaches anyone off the trusted list.",
+  "keywords": [
+    "openclaw",
+    "openclaw-plugin",
+    "email",
+    "approval",
+    "human-in-the-loop",
+    "microsoft-365",
+    "gmail",
+    "mcp"
+  ],
+  "homepage": "https://github.com/kitiyeung/mail-approval/tree/main/openclaw-plugin#readme",
+  "bugs": {
+    "url": "https://github.com/kitiyeung/mail-approval/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kitiyeung/mail-approval.git",
+    "directory": "openclaw-plugin"
+  },
+  "author": "kitiyeung (https://github.com/kitiyeung)",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist/**/*.js",
+    "assets",
+    "openclaw.plugin.json"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test \".test-build/test/*.test.js\"",
+    "test:coverage": "tsc -p tsconfig.test.json && node --test --experimental-test-coverage --test-coverage-include=\".test-build/src/**\" --test-coverage-lines=90 --test-coverage-branches=85 --test-coverage-functions=90 \".test-build/test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=24.22.1"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.11.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "openclaw": "2026.11.4",
+    "typescript": "~6.0.3"
+  },
+  "openclaw": {
+    "extensions": [
+      "./dist/index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.11.4",
+      "minGatewayVersion": "2026.11.4"
+    },
+    "build": {
+      "openclawVersion": "2026.11.4",
+      "pluginSdkVersion": "2026.11.4"
+    },
+    "install": {
+      "clawhubSpec": "@kitiyeung/openclaw-mail-approval"
+    }
+  }
+}

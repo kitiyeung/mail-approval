@@ -1,0 +1,8 @@
+{
+  "trustedRecipients": "example.com",
+  "servers": { "test-mail": "custom:test-mail" },
+  "profiles": {
+    "test-mail": { "sendTools": { "send": ["to"] }, "subjectField": "subject", "bodyField": "body" }
+  },
+  "exec": { "gogGmail": true }
+}
