@@ -27,7 +27,8 @@ npm run test:coverage    # fails under 90% lines, 85% branches, 90% functions
 - The message-send scope: present only when the call names every recipient, at most five shown.
 - Card limits for long lists, subjects and HTML bodies.
 - `gog gmail`: sends to strangers ask, trusted sends pass, reads, labels and drafts pass, commands that cannot be
-  read ask, text that only mentions gog passes, gog anywhere the shell runs it asks.
+  read ask, text that only mentions gog passes, gog anywhere the shell runs it asks, and a command that runs gog but
+  is not one plain call asks, since it can build the gmail subcommand at run time.
 - Removal: deletes and moves to Deleted Items ask; other moves pass; rules that forward, redirect or delete ask;
   `graph-batch` asks unless every request is a GET, with removal on or off.
 

@@ -137,16 +137,16 @@ function heredocEnd(command: string, i: number, heredoc: Heredoc): number {
   return match ? match.index + match[0].length - 1 : -1;
 }
 
-// Whether the raw command invokes gog on a gmail subcommand, read without parsing, so that a
-// command the parser rejects is still recognised as a Gmail command. gog counts only where a
-// shell would run it: first word of the command or of a segment after | & ; a newline, ( or a
-// backtick, or inside $( ), which opens a nesting level of its own. Text in single quotes, in
-// double quotes outside a substitution, and in a heredoc body is data, so an agent writing about
-// gog gmail is not asked about. Quotes or
-// backslashes inside gmail, which the shell removes, are removed first.
-export function mentionsGogGmail(command: unknown): boolean {
+// Whether the raw command runs gog, read without parsing, so that a command the parser rejects is
+// still recognised. gog counts only where a shell would run it: first word of the command or of a
+// segment after | & ; a newline, ( or a backtick, or inside $( ), which opens a nesting level of
+// its own. Text in single quotes, in double quotes outside a substitution, and in a heredoc body is
+// data, so an agent writing about gog is not asked about. The gmail subcommand is not looked for
+// here, because a command can build it at run time ($G, $(printf ...), xargs), so any command
+// that runs gog and is not one plain call asks.
+export function runsGog(command: unknown): boolean {
   if (typeof command !== "string") return false;
-  if (!/\bgmail\b/.test(command.replace(/['"\\]/g, ""))) return false;
+  if (!/\bgog\b/.test(command.replace(/['"\\]/g, ""))) return false;
   // One frame per level of $( ) nesting, each with its own quote state and plain-paren depth, so
   // a heredoc or a quote inside a substitution is read as the shell reads it.
   const frames: Frame[] = [{ quote: null, parens: 0 }];
@@ -268,16 +268,26 @@ export function gmailOption(call: GogCall, name: string): string | undefined {
   return values.length > 0 ? values[values.length - 1] : undefined;
 }
 
-// The decision for one exec command: null when it passes, else what the card needs. A command that names gog and
-// gmail but is not one plain call asks with nothing read from it.
+/** A plain call whose command word, after any VAR=value words, is gog. */
+function plainGogCall(words: string[]): boolean {
+  const first = words.find((word) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(word));
+  return first !== undefined && isGog(first);
+}
+
+// The decision for one exec command: null when it passes, else what the card needs. A plain gog
+// call with no gmail word cannot reach Gmail, so it passes. Any other command that runs gog but is
+// not one plain call asks with nothing read from it, since its subcommand may be built at run time.
 export function gmailDecision(
   command: unknown,
   list: TrustedList,
 ): { call: GogCall | null; recipients: string[] | null } | null {
-  if (!mentionsGogGmail(command)) return null;
+  if (!runsGog(command)) return null;
   const words = shellWords(command);
   const call = words === null ? null : parseGogGmail(words);
-  if (call === null) return { call: null, recipients: null };
+  if (call === null) {
+    if (words !== null && plainGogCall(words) && !words.includes("gmail")) return null;
+    return { call: null, recipients: null };
+  }
   if (!gmailMails(call)) return null;
   const recipients = gmailRecipients(call);
   if (allTrusted(recipients, list)) return null;
