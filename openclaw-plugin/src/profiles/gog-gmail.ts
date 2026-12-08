@@ -34,16 +34,6 @@ export interface GogCall {
   globals: string[];
 }
 
-interface Heredoc {
-  delimiter: string;
-  strip: boolean;
-}
-
-interface Frame {
-  quote: string | null;
-  parens: number;
-}
-
 // gog gmail subcommands that read, label, file or draft, and never mail anyone. Any other
 // subcommand, such as send, trash, settings, forwarding or an unknown one, asks.
 const QUIET_SUBCOMMANDS = new Set([
@@ -72,129 +62,12 @@ function isGog(word: string): boolean {
   return word.split("/").pop() === "gog";
 }
 
-// Words that run the words after them as a command; gog may follow them after options.
-const PREFIX_WORDS = new Set(["sudo", "env", "command", "exec", "nohup", "time", "nice", "doas"]);
-
-// Words that run text given to them as a command or as code, so gog anywhere after one counts.
-const WRAPPER_WORDS = new Set([
-  "sh", "bash", "zsh", "dash", "ksh", "eval", "xargs", "ssh", "su", "timeout", "source", ".",
-  "python", "python3", "node", "perl", "ruby", "deno", "bun", "awk", "osascript",
-]);
-
-// Characters that end a word where the shell reads it.
-const WORD_END = /[\s;&|<>()`]/;
-
-// Whether a command starts at index i of the raw text: after any VAR=value words and prefix
-// words, the first word is gog. The word is read with its quotes and backslashes removed, as the
-// shell removes them. After a prefix word, any later word of the same segment may be gog.
-function startsGog(command: string, i: number): boolean {
-  let prefixed = false;
-  for (;;) {
-    while (i < command.length && /[ \t]/.test(command[i])) i += 1;
-    const start = i;
-    let word = "";
-    let quote: string | null = null;
-    for (; i < command.length; i += 1) {
-      const char = command[i];
-      if (quote !== null) {
-        if (char === quote) quote = null;
-        else word += char;
-      } else if (char === "'" || char === '"') quote = char;
-      else if (char === "\\") {
-        i += 1;
-        word += command[i] ?? "";
-      } else if (WORD_END.test(char)) break;
-      else word += char;
-    }
-    if (word === "") return false;
-    if (isGog(word)) return true;
-    if (WRAPPER_WORDS.has(word.split("/").pop() ?? "")) {
-      return /\bgog\b/.test(command.slice(i).replace(/['"\\]/g, ""));
-    }
-    // A command word that is an expansion is unknown until it runs, and its value may be set
-    // anywhere earlier, so gog anywhere in the command counts.
-    if (command[start] === "$") return /\bgog\b/.test(command.replace(/['"\\]/g, ""));
-    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) continue;
-    if (PREFIX_WORDS.has(word.split("/").pop() ?? "")) prefixed = true;
-    else if (!prefixed && !word.startsWith("-")) return false;
-  }
-}
-
-// The delimiter of a heredoc opening at index i, just after "<<", and whether it is "<<-", which
-// lets the terminator line carry leading tabs; else null.
-function heredocOpening(command: string, i: number): Heredoc | null {
-  const match = /^(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|([A-Za-z_][A-Za-z0-9_]*))/.exec(command.slice(i));
-  return match ? { delimiter: match[2] ?? match[3] ?? match[4], strip: match[1] === "-" } : null;
-}
-
-// The index of the last character of a heredoc's terminator line, searched from index i, or -1
-// when the text holds no terminator.
-function heredocEnd(command: string, i: number, heredoc: Heredoc): number {
-  const escaped = heredoc.delimiter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = new RegExp(`\\n${heredoc.strip ? "\\t*" : ""}${escaped}(?=\\n|$)`, "g");
-  pattern.lastIndex = i;
-  const match = pattern.exec(command);
-  return match ? match.index + match[0].length - 1 : -1;
-}
-
-// Whether the raw command runs gog, read without parsing, so that a command the parser rejects is
-// still recognised. gog counts only where a shell would run it: first word of the command or of a
-// segment after | & ; a newline, ( or a backtick, or inside $( ), which opens a nesting level of
-// its own. Text in single quotes, in double quotes outside a substitution, and in a heredoc body is
-// data, so an agent writing about gog is not asked about. The gmail subcommand is not looked for
-// here, because a command can build it at run time ($G, $(printf ...), xargs), so any command
-// that runs gog and is not one plain call asks.
+// Whether the command's text holds the word gog anywhere, once the quotes and backslashes a shell
+// removes are gone. This does not try to tell where a shell would run gog: shell syntax has too
+// many forms (if, while, case, functions, eval, xargs) for a text check to follow, so any mention
+// counts and the command asks unless it is one plain gog call.
 export function runsGog(command: unknown): boolean {
-  if (typeof command !== "string") return false;
-  if (!/\bgog\b/.test(command.replace(/['"\\]/g, ""))) return false;
-  // One frame per level of $( ) nesting, each with its own quote state and plain-paren depth, so
-  // a heredoc or a quote inside a substitution is read as the shell reads it.
-  const frames: Frame[] = [{ quote: null, parens: 0 }];
-  let heredoc: Heredoc | null = null;
-  for (let i = -1; i < command.length; i += 1) {
-    const char = i < 0 ? ";" : command[i];
-    const frame = frames[frames.length - 1]!;
-    if (frame.quote === "'") {
-      if (char === "'") frame.quote = null;
-      continue;
-    }
-    let start = false;
-    if (char === "$" && command[i + 1] === "(") {
-      i += 1;
-      frames.push({ quote: null, parens: 0 });
-      start = true;
-    } else if (frame.quote === '"') {
-      if (char === '"') frame.quote = null;
-      else if (char === "\\") i += 1;
-      else if (char === "`") start = true;
-    } else if (char === "'" || char === '"') frame.quote = char;
-    else if (char === "\\") i += 1;
-    else if (char === "<" && command[i + 1] === "<" && command[i + 2] === "<") {
-      // A here-string reads one word as input; it opens no heredoc.
-      i += 2;
-    } else if (char === "<" && command[i + 1] === "<") {
-      heredoc = heredocOpening(command, i + 2) ?? heredoc;
-      i += 1;
-    } else if (char === "\n" && heredoc !== null) {
-      const end = heredocEnd(command, i, heredoc);
-      heredoc = null;
-      if (end === -1) return false;
-      i = end;
-    } else if (char === ")") {
-      if (frame.parens > 0) frame.parens -= 1;
-      else if (frames.length > 1) {
-        frames.pop();
-        // A substitution closed outside quotes may sit in an assignment word, and a command
-        // follows: x=$(...) gog gmail send.
-        start = frames[frames.length - 1]!.quote === null;
-      }
-    } else if (/[;&|\n(`{]/.test(char)) {
-      if (char === "(") frame.parens += 1;
-      start = true;
-    }
-    if (start && startsGog(command, i + 1)) return true;
-  }
-  return false;
+  return typeof command === "string" && /\bgog\b/.test(command.replace(/['"\\]/g, ""));
 }
 
 // The gog gmail call in a plain command: the subcommand words and the options after them.
@@ -275,8 +148,9 @@ function plainGogCall(words: string[]): boolean {
 }
 
 // The decision for one exec command: null when it passes, else what the card needs. A plain gog
-// call with no gmail word cannot reach Gmail, so it passes. Any other command that runs gog but is
-// not one plain call asks with nothing read from it, since its subcommand may be built at run time.
+// call with no gmail word cannot reach Gmail, so it passes. Any other command that mentions gog
+// and is not one plain call asks with nothing read from it, since it may run gog in a form the
+// parser does not follow, or build the subcommand at run time.
 export function gmailDecision(
   command: unknown,
   list: TrustedList,

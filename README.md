@@ -40,7 +40,7 @@ stays with OpenClaw's own approval flow. The plugin only decides which calls ask
 ## Install
 
 ```sh
-openclaw plugins install @kitiyeung/openclaw-mail-approval@0.1.2
+openclaw plugins install @kitiyeung/openclaw-mail-approval@0.1.3
 ```
 
 OpenClaw installs package names from ClawHub by default. Pin the version.
@@ -97,7 +97,7 @@ not sent.
 | Profile | For | Asks before |
 |---|---|---|
 | `ms365-softeria` | [`@softeria/ms-365-mcp-server`](https://github.com/Softeria/ms-365-mcp-server) (Microsoft 365 through Microsoft Graph) | send, reply, reply-all, forward and draft-send, in the mailbox and shared mailboxes; calendar create with attendees, update, delete, cancel, forward; meeting responses that notify the organizer; `graph-batch` calls that write. With `removal` on: delete, move to Deleted Items, mail rules that forward, redirect or delete |
-| `gog-gmail` (exec) | the `gog` CLI's Gmail commands, run through `exec` or `bash`, when `exec.gogGmail` is true | `gog gmail send`, draft send, reply-all, trash, forwarding settings, filters that forward or trash, and any command that runs `gog` but is not one plain `gog` call (a pipe, a substitution, a variable, `xargs`), because such a command can build the `gmail` subcommand at run time |
+| `gog-gmail` (exec) | the `gog` CLI's Gmail commands, run through `exec` or `bash`, when `exec.gogGmail` is true | `gog gmail send`, draft send, reply-all, trash, forwarding settings, filters that forward or trash, and any command whose text holds the word `gog` but is not one plain `gog` call (a pipe, a conditional, a substitution, a variable, `xargs`, even an `echo` that names gog), because shell has too many forms for a text check to follow |
 | `custom:<name>` | any other mail MCP server | the tools in `sendTools` (unless every recipient is trusted) and the tools in `askTools` |
 
 Only a send or forward can skip the card, and only when the call names every recipient and each one is on your

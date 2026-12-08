@@ -6,7 +6,7 @@ mailbox, recipients, subject and how the body opens. A send whose every recipien
 through with no card.
 
 ```sh
-openclaw plugins install @kitiyeung/openclaw-mail-approval@0.1.2
+openclaw plugins install @kitiyeung/openclaw-mail-approval@0.1.3
 openclaw config set plugins.entries.mail-approval.config \
   '{"trustedRecipients":"example.com","servers":{"outlook-work":"ms365-softeria"}}' --strict-json
 ```
