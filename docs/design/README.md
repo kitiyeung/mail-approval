@@ -44,5 +44,11 @@ gateway would escape them and lengthen the text.
 - A command whose text holds the word `gog` and that is not one plain call asks, with nothing read from it. The
   profile does not try to tell where a shell would run gog, because shell has too many forms (conditionals, loops,
   functions, substitutions, `xargs`) for a text check to follow. A plain `gog` call with no `gmail` word passes.
+- A command line whose every command, those inside `$( )` included, is a data command passes, because it hands
+  any gog text over as an argument or input and never runs it. The data commands print, read or write text: `cat`,
+  `cd`, `date`, `echo`, `grep`, `head`, `ls`, `mkdir`, `printf`, `tail`, `tee`, `true`, `wc`, and `gh` with
+  `api`, `issue`, `label`, `pr` or `search`. `shellCommands` in `src/shell.ts` reads the line; a leading
+  `VAR=value`, a command named by a variable, and syntax it does not follow (backticks, `${ }`, subshells, process
+  substitution, an open quote or heredoc) fail, so the rule above applies.
 - A server mapped to a missing custom profile asks on every call.
 - A trusted-recipient list that does not resolve to a string, such as a SecretRef that failed, trusts nothing.

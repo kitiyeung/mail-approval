@@ -689,19 +689,75 @@ test("gog gmail commands that may mail someone, or that cannot be read, ask", ()
   }
 });
 
-test("text that only mentions gog asks too, because a text check cannot tell it from a run", () => {
+test("text the shell never runs passes, when every command it runs is a data command", () => {
   for (const command of [
     'gh issue create --title "send fix" --body "The agent ran gog gmail send --to x@example.com"',
     "gh issue create --body 'gog gmail send --to x@example.com'",
-    'sessions_send --message \'exec({command:"gog --readonly gmail search in:inbox"})\'',
     'echo "gog gmail send --to x@example.com"',
+    "echo gog gmail send --to x@example.com",
     "cat > note.md <<'EOF'\ngog gmail send --to x@example.com\nEOF",
+    'cat <<"EOF" >> note.md\n$(gog gmail send --to x@example.com)\nEOF',
+    "cat <<\\EOF\n`gog gmail send`\nEOF",
     "cat <<EOF | tee note.md\nrun gog gmail send --to x@example.com\nEOF",
     "cat <<-EOF\n\tgog gmail send --to x@example.com\n\tEOF",
     'echo "$(date) gog gmail send --to x@example.com"',
     "gh issue create --title x --body \"$(cat <<'EOF'\nThe `gog gmail watch serve` hook\nEOF\n)\"",
+    "gh issue create --body \"$(cat <<'EOF'\nThe gog gmail watch serve hook\nEOF\n)\" 2>&1 | tail -n 1",
+    'gh api repos/o/r/issues -f body="mentions gog gmail watch serve"',
+    'gh pr comment 1 --body "gog gmail send" && echo done; echo "$HOME" > /dev/null',
+    "mkdir -p notes && printf '%s\\n' 'gog gmail send --to x@example.com' > notes/a.md",
+    'grep -n "gog gmail" notes/a.md # the gog gmail send line',
+    "echo one \\\n  gog gmail send --to x@example.com",
+    "echo gog gmail send >| f; true",
+    "cat <<< 'gog gmail send --to x@example.com'",
+    'echo "a \\"gog gmail send\\" \\$ \\z"',
+    "echo $ 'gog gmail send'",
+    "echo " + "$(echo ".repeat(16) + "gog" + ")".repeat(16),
   ]) {
-    assertApproval(beforeToolCall(execCall(command), GMAIL_TRUSTED), "gmail command");
+    assert.equal(beforeToolCall(execCall(command), GMAIL_TRUSTED), undefined, command);
+  }
+});
+
+test("a gog mention asks when the command line could run it", () => {
+  for (const command of [
+    'sessions_send --message \'exec({command:"gog --readonly gmail search in:inbox"})\'',
+    "echo 'gog gmail send --to x@example.com' | sh",
+    "eval \"gog gmail send --to x@example.com\"",
+    "x='gog gmail send --to x@example.com'; $x",
+    "'gog' gmail send --to x@example.com",
+    "g'o'g gmail send --to x@example.com",
+    "\\gog gmail send --to x@example.com",
+    "PAGER='gog gmail send --to x@example.com' gh issue view 1",
+    "gh alias set --shell s 'gog gmail send --to x@example.com'",
+    "gh --repo o/r issue create --body 'gog gmail send'",
+    "gh # gog",
+    "$GH issue create --body 'gog gmail send'",
+    "echo \"`gog gmail send --to x@example.com`\"",
+    "echo ${x:-$(gog gmail send --to x@example.com)}",
+    "echo $((1)) gog",
+    "echo $'gog gmail send'",
+    'echo $"gog gmail send"',
+    "cat <(gog gmail send --to x@example.com)",
+    "(echo gog)",
+    "echo gog)",
+    "echo $(echo gog",
+    "echo \"gog gmail send",
+    'echo "gog \\',
+    "echo gog \\",
+    "echo 'gog",
+    "cat <<EOF\ngog gmail send",
+    "cat <<'EOF'\ngog gmail send",
+    "cat <<EOF | tee n\n$(gog gmail send --to x@example.com)\nEOF",
+    "cat <<$D\ngog\n$D",
+    "echo gog; cat <<",
+    "cat < ;gog",
+    "echo gog > \"$(gog gmail send --to x@example.com)\"",
+    "find . -exec gog gmail send --to x@example.com \\;",
+    "awk 'BEGIN{system(\"gog gmail send --to x@example.com\")}'",
+    "xargs gog < args.txt",
+    "echo " + "$(echo ".repeat(17) + "gog" + ")".repeat(17),
+  ]) {
+    assertApproval(beforeToolCall(execCall(command), GMAIL_TRUSTED), "gmail");
   }
 });
 
@@ -938,7 +994,7 @@ test("a gog command that builds its subcommand at run time asks", () => {
     "if true; then gog gmail send --to x@example.com --body y; fi",
     "while true; do gog gmail send --to x@example.com --body y; done",
     "f() { gog gmail send --to x@example.com --body y; }; f",
-    "echo gog $G send",
+    "G=gmail; echo gog $G send",
   ]) {
     assertApproval(beforeToolCall(execCall(command), GMAIL_TRUSTED), "gmail command");
   }
