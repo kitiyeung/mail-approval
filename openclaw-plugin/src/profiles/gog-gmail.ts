@@ -19,7 +19,7 @@ import {
   truncate,
   type Approval,
 } from "../text.js";
-import { shellWords } from "../shell.js";
+import { shellCommands, shellWords } from "../shell.js";
 import { allTrusted, type TrustedList } from "../trusted.js";
 
 /** The exec tool on the embedded runtime, and the claude-cli runtime's native shell tool. */
@@ -63,11 +63,34 @@ function isGog(word: string): boolean {
 }
 
 // Whether the command's text holds the word gog anywhere, once the quotes and backslashes a shell
-// removes are gone. This does not try to tell where a shell would run gog: shell syntax has too
-// many forms (if, while, case, functions, eval, xargs) for a text check to follow, so any mention
-// counts and the command asks unless it is one plain gog call.
+// removes are gone. This alone does not tell where a shell would run gog: shell syntax has too many
+// forms (if, while, case, functions, eval, xargs) for a text check to follow, so any mention counts
+// unless the command is one plain gog call or runs only commands that cannot run gog (onlyDataCommands).
 export function runsGog(command: unknown): boolean {
   return typeof command === "string" && /\bgog\b/.test(command.replace(/['"\\]/g, ""));
+}
+
+// Commands that only print, read or write text, and never run a word of their input or arguments as a
+// command. A gog mention in a command line made only of these is text the shell hands over, such as an
+// issue body, a note or a message. Interpreters, eval, xargs, env, sudo, ssh, find, sed and awk are left
+// out on purpose, because each can run text as a command.
+const DATA_COMMANDS = new Set(["cat", "cd", "date", "echo", "grep", "head", "ls", "mkdir", "printf", "tail", "tee", "true", "wc"]);
+
+// gh subcommands that send text to GitHub and run nothing local. gh alias and gh extension can run a
+// shell command, so gh passes only with one of these first.
+const GH_DATA_SUBCOMMANDS = new Set(["api", "issue", "label", "pr", "search"]);
+
+// Whether every command the shell would run, those inside $( ) included, is a data command named by a
+// literal word. A leading VAR=value word fails, since it can set a pager or an editor that runs a command.
+// A line the reader cannot follow fails, so the wide rule applies.
+export function onlyDataCommands(command: unknown): boolean {
+  const commands = shellCommands(command);
+  if (commands === null) return false;
+  return commands.every(([name, subcommand]) => {
+    if (name === null || name === undefined) return false;
+    if (DATA_COMMANDS.has(name)) return true;
+    return name === "gh" && typeof subcommand === "string" && GH_DATA_SUBCOMMANDS.has(subcommand);
+  });
 }
 
 // The gog gmail call in a plain command: the subcommand words and the options after them.
@@ -147,15 +170,16 @@ function plainGogCall(words: string[]): boolean {
   return first !== undefined && isGog(first);
 }
 
-// The decision for one exec command: null when it passes, else what the card needs. A plain gog
-// call with no gmail word cannot reach Gmail, so it passes. Any other command that mentions gog
-// and is not one plain call asks with nothing read from it, since it may run gog in a form the
-// parser does not follow, or build the subcommand at run time.
+// The decision for one exec command: null when it passes, else what the card needs. A command made
+// only of data commands hands any gog text over without running it, so it passes. A plain gog call
+// with no gmail word cannot reach Gmail, so it passes. Any other command that mentions gog and is not
+// one plain call asks with nothing read from it, since it may run gog in a form the parser does not
+// follow, or build the subcommand at run time.
 export function gmailDecision(
   command: unknown,
   list: TrustedList,
 ): { call: GogCall | null; recipients: string[] | null } | null {
-  if (!runsGog(command)) return null;
+  if (!runsGog(command) || onlyDataCommands(command)) return null;
   const words = shellWords(command);
   const call = words === null ? null : parseGogGmail(words);
   if (call === null) {

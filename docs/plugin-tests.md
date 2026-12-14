@@ -28,7 +28,8 @@ npm run test:coverage    # fails under 90% lines, 85% branches, 90% functions
 - Card limits for long lists, subjects and HTML bodies.
 - `gog gmail`: sends to strangers ask, trusted sends pass, reads, labels and drafts pass, commands that cannot be
   read ask, and any command that mentions gog and is not one plain call asks: conditionals, loops, functions,
-  substitutions, `xargs`, and text that only names gog.
+  substitutions, `xargs`, `eval`, a pager or alias that runs gog. Text that only names gog passes when every
+  command on the line is a data command: issue bodies, quoted heredocs, notes and `echo`.
 - Removal: deletes and moves to Deleted Items ask; other moves pass; rules that forward, redirect or delete ask;
   `graph-batch` asks unless every request is a GET, with removal on or off.
 
