@@ -13,7 +13,7 @@ export const DESCRIPTION =
 interface Api extends ConfigSource {
   registrationMode?: string;
   logger?: { info?: (message: string) => void; error?: (message: string) => void };
-  on(hook: "before_tool_call", handler: (event: { toolName: string; params: Record<string, unknown> }) => unknown): void;
+  on(hook: "before_tool_call", handler: (event: { toolName: string; params: Record<string, unknown>; toolKind?: string }) => unknown): void;
 }
 
 /** Registers the hook. Exported so tests can register against a stand-in for the gateway. */
