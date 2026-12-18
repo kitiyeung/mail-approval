@@ -17,10 +17,15 @@ export function parseToolName(toolName: unknown): { server: string; tool: string
 }
 
 /** The approval a call needs, or undefined when it passes. */
-export function beforeToolCall(event: { toolName?: unknown; params?: unknown } | undefined, config: ResolvedConfig): Approval | undefined {
+export function beforeToolCall(
+  event: { toolName?: unknown; params?: unknown; toolKind?: unknown } | undefined,
+  config: ResolvedConfig,
+): Approval | undefined {
   // An exec call that is not a gog gmail command that asks still goes on to the server check, so a mail server's
   // own tool that happens to be named exec or bash is gated by its profile.
-  if (config.gogGmail && isExecTool(event?.toolName)) {
+  // In Code Mode the outer exec call carries JavaScript, not a shell line, so the gog profile cannot read it. A shell
+  // call that guest code makes goes through this hook on its own, so skipping the cell loses no gate.
+  if (config.gogGmail && isExecTool(event?.toolName) && !isCodeModeCall(event)) {
     const gmail = gogGmailApproval(event?.params, config.trusted);
     if (gmail !== undefined) return gmail;
   }
@@ -35,4 +40,11 @@ export function beforeToolCall(event: { toolName?: unknown; params?: unknown } |
     );
   }
   return profile.decide(server, tool, event?.params, { trusted: config.trusted, removal: config.removal });
+}
+
+/** An outer Code Mode exec call: its hook event is a code_mode_exec kind, and its params carry `code`. */
+function isCodeModeCall(event: { params?: unknown; toolKind?: unknown } | undefined): boolean {
+  if (event?.toolKind === "code_mode_exec") return true;
+  const params = event?.params;
+  return typeof params === "object" && params !== null && typeof (params as { code?: unknown }).code === "string";
 }

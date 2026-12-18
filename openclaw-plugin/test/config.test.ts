@@ -110,3 +110,11 @@ test("a mail server's own tool named exec or bash is gated by its profile, gog g
     assert.ok(beforeToolCall({ toolName: "mcp__m__bash", params: {} }, config)?.requireApproval);
   }
 });
+
+test("a Code Mode exec cell that only holds the text gog passes; a shell gog send still asks", () => {
+  const config = resolveConfig({ exec: { gogGmail: true } });
+  const js = 'gateway({action:"config.set", value:["gog","github"]})';
+  assert.equal(beforeToolCall({ toolName: "exec", toolKind: "code_mode_exec", params: { command: js } }, config), undefined);
+  assert.equal(beforeToolCall({ toolName: "exec", params: { code: js, command: js } }, config), undefined);
+  assert.ok(beforeToolCall({ toolName: "exec", params: { command: "gog gmail send --to x@example.com" } }, config)?.requireApproval);
+});

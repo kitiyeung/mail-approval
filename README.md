@@ -40,7 +40,7 @@ stays with OpenClaw's own approval flow. The plugin only decides which calls ask
 ## Install
 
 ```sh
-openclaw plugins install @kitiyeung/openclaw-mail-approval@0.1.4
+openclaw plugins install @kitiyeung/openclaw-mail-approval@0.1.5
 ```
 
 OpenClaw installs package names from ClawHub by default. Pin the version.
