@@ -6,7 +6,7 @@ mailbox, recipients, subject and how the body opens. A send whose every recipien
 through with no card.
 
 ```sh
-openclaw plugins install @kitiyeung/openclaw-mail-approval@0.1.5
+openclaw plugins install @kitiyeung/openclaw-mail-approval@0.1.6
 openclaw config set plugins.entries.mail-approval.config \
   '{"trustedRecipients":"example.com","servers":{"outlook-work":"ms365-softeria"}}' --strict-json
 ```
@@ -17,7 +17,7 @@ openclaw config set plugins.entries.mail-approval.config \
 | `servers` | MCP server name to profile: `ms365-softeria` or `custom:<name>` |
 | `profiles` | Custom profiles: `sendTools` (tool to recipient paths), `askTools`, `subjectField`, `bodyField` |
 | `exec.gogGmail` | Also read `gog gmail` commands run through `exec` or `bash` (default off) |
-| `removal` | Built-in profiles also ask before deletes and forwarding rules (default on) |
+| `removal` | Built-in profiles also ask before permanent removal and forwarding or deleting rules (default on) |
 
 Full guide, profiles and limits: https://github.com/kitiyeung/mail-approval#readme
 

@@ -34,8 +34,9 @@ export interface GogCall {
   globals: string[];
 }
 
-// gog gmail subcommands that read, label, file or draft, and never mail anyone. Any other
-// subcommand, such as send, trash, settings, forwarding or an unknown one, asks.
+// gog gmail subcommands that read, label, file, draft or move to Trash. They never mail anyone and delete
+// nothing for good: Gmail keeps trashed mail for 30 days. Any other subcommand, such as send, batch delete,
+// settings, forwarding or an unknown one, asks.
 const QUIET_SUBCOMMANDS = new Set([
   "search",
   "messages",
@@ -53,6 +54,7 @@ const QUIET_SUBCOMMANDS = new Set([
   "read-messages",
   "unread",
   "mark-unread",
+  "trash",
 ]);
 
 // Within drafts, only send mails anyone.
