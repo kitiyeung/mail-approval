@@ -50,6 +50,21 @@ id=$(printf '%s' "$card" | grep -o 'ID: plugin:[0-9a-f-]*' | cut -d' ' -f2)
 say "/approve $id deny"
 wait_sent "$before" "Denied by user" >/dev/null; check $? "deny gives the agent a denied exec result"
 
+# 4. A gog gmail trash runs with no card: Gmail keeps the message for 30 days.
+before=$(sent_count)
+say "run: gog gmail trash 18c1"
+wait_sent "$before" "Done\." >/dev/null; check $? "gog gmail trash runs"
+! curl -s "$TG/sent" | jq -r --argjson f "$before" '.[$f:][].text' | grep -q "Plugin approval required"
+check $? "gog gmail trash showed no card"
+
+# 5. gog's own send alias asks like gmail send, and deny holds it.
+before=$(sent_count)
+say "run: gog send --to stranger@example.test --subject Hello --body 'Hi there'"
+card=$(wait_sent "$before" "Plugin approval required"); check $? "an untrusted gog send shows an approval card"
+id=$(printf '%s' "$card" | grep -o 'ID: plugin:[0-9a-f-]*' | cut -d' ' -f2)
+say "/approve $id deny"
+wait_sent "$before" "Denied by user" >/dev/null; check $? "deny gives the agent a denied gog send result"
+
 echo "== Telegram, as the owner saw it:"
 jq -r 'select(.dir=="out") | .t[11:19]+"  "+(.text|split("\n")[0])' "$RUN_DIR/telegram.jsonl"
 exit $failed

@@ -59,7 +59,7 @@
       "removal": {
         "type": "boolean",
         "default": true,
-        "description": "In built-in profiles, also ask before a call deletes mail, moves it to Deleted Items, or sets a rule that forwards or deletes."
+        "description": "In built-in profiles, also ask before a call deletes mail, moves it to Recoverable Items, or sets a rule that forwards or deletes."
       }
     },
     "$defs": {

@@ -31,6 +31,8 @@ It needs Node 24, `jq` and `curl`. CI runs it on every pull request (job `real-g
 4. A send to a trusted address runs with no card and reaches the mail server.
 5. A `gog gmail send` through `exec` to an address off the list shows a card naming the command; deny gives a denied
    result.
+6. A `gog gmail trash` through `exec` runs with no card.
+7. A `gog send` through `exec` to an address off the list shows a card, and deny holds it.
 
 The schema check is a separate step in the same setup: `openclaw config set` with a server mapped to
 `ms365-softerai` is declined with `must match pattern "^(ms365-softeria|custom:[A-Za-z0-9._-]+)$"`.

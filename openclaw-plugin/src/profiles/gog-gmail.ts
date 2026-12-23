@@ -34,8 +34,9 @@ export interface GogCall {
   globals: string[];
 }
 
-// gog gmail subcommands that read, label, file or draft, and never mail anyone. Any other
-// subcommand, such as send, trash, settings, forwarding or an unknown one, asks.
+// gog gmail subcommands that read, label, file, draft or move to Trash. They never mail anyone and delete
+// nothing for good: Gmail keeps trashed mail for 30 days. Any other subcommand, such as send, batch delete,
+// settings, forwarding or an unknown one, asks.
 const QUIET_SUBCOMMANDS = new Set([
   "search",
   "messages",
@@ -53,6 +54,7 @@ const QUIET_SUBCOMMANDS = new Set([
   "read-messages",
   "unread",
   "mark-unread",
+  "trash",
 ]);
 
 // Within drafts, only send mails anyone.
@@ -93,20 +95,62 @@ export function onlyDataCommands(command: unknown): boolean {
   });
 }
 
-// The gog gmail call in a plain command: the subcommand words and the options after them.
-// Leading VAR=value words and gog's own global flags before gmail are skipped.
-export function parseGogGmail(words: string[]): GogCall | null {
+// gog's other names for the gmail group, and its top-level alias for gmail send.
+const GMAIL_ALIASES = new Set(["mail", "email"]);
+
+// gog's global flags, so the command word after them can be found.
+const GLOBAL_SWITCHES = new Set(
+  (
+    "-h --help -j --json --machine -p --plain --tsv -n --dry-run --dryrun --noop --preview -y --force --assume-yes " +
+    "--yes -v --verbose --version --no-input --non-interactive --noninteractive --results-only --wrap-untrusted " +
+    "--readonly --gmail-no-send"
+  ).split(" "),
+);
+const GLOBAL_VALUE_FLAGS = new Set(
+  (
+    "-a --account --acct --client --color --select --pick --project --quota-project --access-token --home " +
+    "--enable-commands --enable-commands-exact --disable-commands"
+  ).split(" "),
+);
+
+/** Where the command word after gog stands: its index, words.length when there is none, null when a flag hides it. */
+function commandAt(words: string[], from: number): number | null {
+  for (let i = from; i < words.length; i += 1) {
+    const word = words[i]!;
+    if (!word.startsWith("-")) return i;
+    const name = word.split("=")[0]!;
+    if (GLOBAL_VALUE_FLAGS.has(name)) {
+      if (name === word) i += 1;
+    } else if (!GLOBAL_SWITCHES.has(name)) {
+      return null;
+    }
+  }
+  return words.length;
+}
+
+/** The index of the first word after any leading VAR=value words. */
+function programAt(words: string[]): number {
   let i = 0;
   while (i < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i]!)) i += 1;
+  return i;
+}
+
+// The gog gmail call in a plain command: the subcommand words and the options after them. The command is gmail,
+// one of its aliases, or gog's own send. Leading VAR=value words and gog's global flags before it are skipped.
+export function parseGogGmail(words: string[]): GogCall | null {
+  const i = programAt(words);
   if (i >= words.length || !isGog(words[i]!)) return null;
-  const gmail = words.indexOf("gmail", i + 1);
-  if (gmail === -1) return null;
-  const rest = words.slice(gmail + 1);
-  const subcommand: string[] = [];
-  while (subcommand.length < 2 && rest.length > 0 && !rest[0]!.startsWith("-")) {
+  const at = commandAt(words, i + 1);
+  const command = at === null ? undefined : words[at];
+  const send = command === "send";
+  const group = send || (command !== undefined && GMAIL_ALIASES.has(command)) ? at! : words.indexOf("gmail", i + 1);
+  if (group === -1) return null;
+  const rest = words.slice(group + 1);
+  const subcommand: string[] = send ? ["send"] : [];
+  while (!send && subcommand.length < 2 && rest.length > 0 && !rest[0]!.startsWith("-")) {
     subcommand.push(rest.shift()!);
   }
-  return { subcommand, options: rest, globals: words.slice(i + 1, gmail) };
+  return { subcommand, options: rest, globals: words.slice(i + 1, group) };
 }
 
 // Within settings filters, a filter that forwards or trashes asks, because it mails someone or
@@ -164,15 +208,15 @@ export function gmailOption(call: GogCall, name: string): string | undefined {
   return values.length > 0 ? values[values.length - 1] : undefined;
 }
 
-/** A plain call whose command word, after any VAR=value words, is gog. */
-function plainGogCall(words: string[]): boolean {
-  const first = words.find((word) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(word));
-  return first !== undefined && isGog(first);
+/** A plain gog call that cannot reach Gmail: its command word can be read, and no word is gmail. */
+function cannotReachGmail(words: string[]): boolean {
+  const i = programAt(words);
+  return i < words.length && isGog(words[i]!) && commandAt(words, i + 1) !== null && !words.includes("gmail");
 }
 
 // The decision for one exec command: null when it passes, else what the card needs. A command made
 // only of data commands hands any gog text over without running it, so it passes. A plain gog call
-// with no gmail word cannot reach Gmail, so it passes. Any other command that mentions gog and is not
+// whose command is not gmail, an alias of it or send cannot reach Gmail, so it passes. Any other command that mentions gog and is not
 // one plain call asks with nothing read from it, since it may run gog in a form the parser does not
 // follow, or build the subcommand at run time.
 export function gmailDecision(
@@ -183,7 +227,7 @@ export function gmailDecision(
   const words = shellWords(command);
   const call = words === null ? null : parseGogGmail(words);
   if (call === null) {
-    if (words !== null && plainGogCall(words) && !words.includes("gmail")) return null;
+    if (words !== null && cannotReachGmail(words)) return null;
     return { call: null, recipients: null };
   }
   if (!gmailMails(call)) return null;

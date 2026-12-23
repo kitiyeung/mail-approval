@@ -880,10 +880,10 @@ test("a gog gmail send with its body in a file shows no opening", () => {
 
 // The removal gate of ms365-softeria.
 
-test("deleting a message, or moving it to Deleted Items, asks", () => {
+test("deleting a message, or moving it to Recoverable Items, asks", () => {
   for (const [toolName, params, tool] of <Array<[string, unknown, string]>>[
     ["home-mail__delete-mail-message", { messageId: "AAMk-1" }, "delete-mail-message"],
-    ["work-mail__move-mail-message", { messageId: "AAMk-2", body: { DestinationId: "DeletedItems" } }, "move-mail-message"],
+    ["work-mail__move-mail-message", { messageId: "AAMk-2", body: { DestinationId: "RecoverableItemsDeletions" } }, "move-mail-message"],
     ["mcp__home-mail__move-mail-message", { messageId: "AAMk-3", body: { destinationId: "recoverableitemsdeletions" } }, "move-mail-message"],
   ]) {
     const approval = assertApproval(beforeToolCall({ toolName, params }), tool);
@@ -891,8 +891,8 @@ test("deleting a message, or moving it to Deleted Items, asks", () => {
   }
 });
 
-test("moving a message to any other folder passes", () => {
-  for (const destinationId of ["archive", "inbox", "AAMkAGI2folder"]) {
+test("moving a message to Deleted Items or any other folder passes", () => {
+  for (const destinationId of ["deleteditems", "DeletedItems", "archive", "inbox", "AAMkAGI2folder"]) {
     const result = beforeToolCall({
       toolName: "home-mail__move-mail-message",
       params: { messageId: "AAMk-1", body: { destinationId } },
@@ -945,9 +945,11 @@ test("graph-batch passes when it only reads and asks otherwise", () => {
   assertApproval(beforeToolCall({ toolName: "home-mail__graph-batch", params: { body: "x" } }), "graph-batch");
 });
 
-test("gog gmail trash asks; archive, mark-read and plain filters pass", () => {
-  assertApproval(beforeToolCall(execCall("gog gmail trash 18c1 18c2"), GMAIL_TRUSTED), "gmail trash");
+test("gog gmail trash, archive, mark-read and plain filters pass", () => {
   for (const command of [
+    "gog gmail trash 18c1 18c2",
+    "gog mail trash --query from:news@example.com",
+    "gog --account a@example.com gmail trash 18c1",
     "gog gmail archive 18c1 18c2",
     "gog gmail mark-read 18c1",
     "gog gmail settings filters create --from news@example.com --archive --add-label Bulk",
@@ -961,8 +963,28 @@ test("gog gmail trash asks; archive, mark-read and plain filters pass", () => {
     "gog gmail settings filters create --from news@example.com --trash",
     "gog gmail settings filters create --from x@example.com --forward=someone@example.com",
     "gog gmail settings forwarding create someone@example.com",
+    "gog gmail batch delete 18c1",
   ]) {
     assert.ok(beforeToolCall(execCall(command), GMAIL_TRUSTED)?.requireApproval, command);
+  }
+});
+
+test("gog's other names for send and gmail ask like gmail", () => {
+  for (const [command, verb] of <Array<[string, string]>>[
+    ["gog send --to x@example.net --subject Hi", "gmail send"],
+    ["gog mail send --to x@example.net", "gmail send"],
+    ["gog -j email send --to x@example.net", "gmail send"],
+    ["gog --account=a@example.com send --to x@example.net", "gmail send"],
+    ["gog mail batch delete 18c1", "gmail batch delete"],
+    ["gog email reply 18c1", "gmail reply"],
+    ["gog --account a@example.com mail forward 18c1", "gmail forward"],
+  ]) {
+    assertApproval(beforeToolCall(execCall(command), GMAIL_TRUSTED), verb);
+  }
+  // A flag the plugin does not know may hide the command word, so the call asks.
+  assertApproval(beforeToolCall(execCall("gog --new-flag x send --to x@example.net"), GMAIL_TRUSTED), "gmail command");
+  for (const command of ["gog --help", "gog drive search email", "gog --account a@example.com calendar list"]) {
+    assert.equal(beforeToolCall(execCall(command), GMAIL_TRUSTED), undefined, command);
   }
 });
 
