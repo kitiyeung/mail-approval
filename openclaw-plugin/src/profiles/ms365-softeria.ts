@@ -1,7 +1,7 @@
 // Built-in profile for @softeria/ms-365-mcp-server (Microsoft 365 through Microsoft Graph). A call that has Graph
 // mail someone (a send, reply or forward, a meeting invitation, update, cancellation or response), and a graph-batch
 // that writes, asks. A send or forward whose every recipient is on the trusted-recipient list passes. With removal on,
-// a call that deletes mail, moves it to Deleted Items, or sets a rule that forwards or deletes asks too.
+// a call that deletes mail, moves it to Recoverable Items, or sets a rule that forwards or deletes asks too.
 
 import {
   ADDRESS_MAX,
@@ -86,7 +86,10 @@ export const LISTED_RECIPIENT_TOOLS = new Set([
 export const DELETE_TOOLS = new Set(["delete-mail-message", "delete-shared-mailbox-message"]);
 export const MOVE_TOOLS = new Set(["move-mail-message", "move-shared-mailbox-message"]);
 export const RULE_TOOLS = new Set(["create-mail-rule", "update-mail-rule"]);
-const DELETED_FOLDERS = new Set(["deleteditems", "recoverableitemsdeletions"]);
+// A move here is a delete the owner cannot see in the mailbox.
+const PURGE_FOLDER = "recoverableitemsdeletions";
+// A rule that files here removes mail unseen, on every message it matches.
+const REMOVED_FOLDERS = new Set(["deleteditems", PURGE_FOLDER]);
 const FORWARDING_ACTIONS = ["forwardTo", "forwardAsAttachmentTo", "redirectTo"];
 const REMOVING_ACTIONS = ["delete", "permanentDelete"];
 const RECIPIENT_FIELDS = ["toRecipients", "ccRecipients", "bccRecipients"];
@@ -325,8 +328,8 @@ export function buildScope(server: string, tool: string, params: unknown): Messa
   return recipients === null ? undefined : messageSendScope(`email (${server})`, recipients);
 }
 
-// Removal: deleting mail, moving it to Deleted Items, and rules that forward or delete.
-// Moving mail to any other folder, a rule that only files, marks or categorises, and a Focused Inbox override pass,
+// Removal: deleting mail, moving it to Recoverable Items, and rules that forward or delete.
+// Moving mail to Deleted Items or any other folder, a rule that only files, marks or categorises, and a Focused Inbox override pass,
 // because each is visible afterwards and undone in one step.
 
 function shortAddresses(list: unknown): string[] {
@@ -345,8 +348,8 @@ function firstFour(values: string[]): string {
   return listed(values, 4);
 }
 
-function isDeletedFolder(id: unknown): boolean {
-  return typeof id === "string" && DELETED_FOLDERS.has(id.trim().toLowerCase());
+function folderName(id: unknown): string {
+  return typeof id === "string" ? id.trim().toLowerCase() : "";
 }
 
 /** What a rule's actions do that the owner must see first: forward or redirect to whom, delete, or file into Deleted Items. */
@@ -360,7 +363,7 @@ export function riskyRuleActions(params: unknown): string[] {
     if (to.length > 0) out.push(`${name}: ${firstFour(to)}`);
   }
   for (const name of REMOVING_ACTIONS) if (field(actions, name) === true) out.push(name);
-  if (isDeletedFolder(field(actions, "moveToFolder"))) out.push("moveToFolder: Deleted Items");
+  if (REMOVED_FOLDERS.has(folderName(field(actions, "moveToFolder")))) out.push("moveToFolder: Deleted Items");
   return out;
 }
 
@@ -413,9 +416,9 @@ export function removalApproval(server: string, tool: string, params: unknown): 
   }
   if (MOVE_TOOLS.has(tool)) {
     const body = asObject(field(call, "body")) ?? {};
-    if (!isDeletedFolder(field(body, "destinationId"))) return undefined;
-    return card(`Approve ${tool} to Deleted Items from ${server}`, [
-      "Action: move one message to Deleted Items",
+    if (folderName(field(body, "destinationId")) !== PURGE_FOLDER) return undefined;
+    return card(`Approve ${tool} to Recoverable Items from ${server}`, [
+      "Action: move one message to Recoverable Items",
       messageIdLine(call),
     ]);
   }
